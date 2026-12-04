@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="ru" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Пульс — Социальная сеть и мессенджер</title>
+    <!-- Добавление иконки (фавикона) для сайта -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%233b82f6'/><path d='M20 32H28L33 18L39 46L44 32H50' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+    <!-- Подключение Tailwind CSS для современного адаптивного дизайна -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Подключение шрифта Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Иконки Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        /* Плавная прокрутка и кастомные скроллбары */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.7);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        /* Мобильные оптимизации: отключение подсветки и улучшение тач-интерфейса */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            overscroll-behavior-y: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 selection:bg-brand-500 selection:text-white">
+
+    <!-- Уведомления (вместо стандартных alert) -->
+    <div id="toast-container" class="fixed top-3 inset-x-4 sm:right-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Экран загрузки и входа / настройки профиля -->
+    <div id="auth-screen" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md p-3 sm:p-4">
+        <div class="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-8 animate-fade-in max-h-[96vh] overflow-y-auto">
+            <button type="button" onclick="toggleTheme()" title="Переключить тему"
+                class="absolute top-4 right-4 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-amber-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+                <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+                <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+            </button>
+
+            <div class="flex items-center justify-center gap-3 mb-5">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
+                    <i data-lucide="zap" class="w-6 h-6"></i>
+                </div>
+                <span class="text-2xl font-bold tracking-tight bg-gradient-to-r from-brand-600 to-indigo-500 bg-clip-text text-transparent">Пульс</span>
+            </div>
+
+            <div id="auth-loading" class="text-center py-8">
+                <div class="w-10 h-10 border-4 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                <p class="text-sm text-slate-500 dark:text-slate-400">Подключаемся к облаку...</p>
+            </div>
+
+            <form id="onboarding-form" class="hidden space-y-3.5 sm:space-y-4">
+                <div class="text-center">
+                    <h1 class="text-xl font-bold">Добро пожаловать!</h1>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Создай профиль, чтобы читать ленту и общаться в чатах</p>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Выбери персонажа</label>
+                    <div id="avatar-emoji-picker" class="grid grid-cols-4 gap-2">
+                        <!-- Заполняется через JS -->
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Цвет фона</label>
+                    <div id="avatar-color-picker" class="flex justify-between gap-1.5 sm:gap-2">
+                        <!-- Заполняется через JS -->
+                    </div>
+                </div>
+
+                <div>
+                    <label for="input-avatar-url" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Или своя ссылка на фото (необязательно)</label>
+                    <input type="url" id="input-avatar-url" placeholder="https://..."
+                        class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 outline-none transition">
+                </div>
+
+                <div>
+                    <label for="input-name" class="block text-xs sm:text-sm font-medium mb-1">Твоё имя или никнейм</label>
+                    <input type="text" id="input-name" required maxlength="30" placeholder="Например: Алексей Космос"
+                        class="w-full px-4 py-3 sm:py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 outline-none transition text-sm">
+                </div>
+
+                <div>
+                    <label for="input-username" class="block text-xs sm:text-sm font-medium mb-1">Юзернейм (уникальный адрес)</label>
+                    <div class="relative flex items-center">
+                        <span class="absolute left-4 text-slate-400 font-semibold select-none">@</span>
+                        <input type="text" id="input-username" required minlength="3" maxlength="20" placeholder="alex_dev"
+                            oninput="sanitizeUsernameInput(this)"
+                            class="w-full pl-9 pr-4 py-3 sm:py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 outline-none transition text-sm">
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Только латиница, цифры и «_» (от 3 до 20 символов)</p>
+                </div>
+
+                <div>
+                    <label for="input-bio" class="block text-xs sm:text-sm font-medium mb-1">О себе (статус)</label>
+                    <input type="text" id="input-bio" maxlength="80" placeholder="Люблю код, музыку и кофе ☕"
+                        class="w-full px-4 py-3 sm:py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 outline-none transition text-sm">
+                </div>
+
+                <button type="submit" id="onboarding-submit-btn" class="w-full py-3.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold shadow-lg shadow-brand-500/25 transition flex items-center justify-center gap-2 text-sm sm:text-base">
+                    <span>Войти в сеть</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Основной контейнер приложения -->
+    <div id="app-shell" class="hidden min-h-screen flex flex-col md:flex-row max-w-7xl mx-auto">
+
+        <!-- Боковая навигация (Десктоп) -->
+        <aside class="hidden md:flex md:w-64 lg:w-72 flex-col justify-between p-4 sticky top-0 h-screen border-r border-slate-200/80 dark:border-slate-800/80">
+            <div class="space-y-6">
+                <!-- Логотип и аватарка сайта -->
+                <div class="flex items-center justify-between px-3 pt-2">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-600 via-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-brand-500/30 border border-white/20">
+                            <svg viewBox="0 0 64 64" class="w-7 h-7" fill="none">
+                                <path d="M16 32H25L30 18L36 46L41 32H48" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <span class="text-xl font-bold tracking-tight bg-gradient-to-r from-brand-600 to-indigo-500 bg-clip-text text-transparent">Пульс</span>
+                            <p class="text-[10px] text-slate-400 font-medium">Социальная сеть</p>
+                        </div>
+                    </div>
+                    <button onclick="toggleTheme()" title="Сменить тему" class="p-2 rounded-xl text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
+                        <i data-lucide="moon" class="w-5 h-5 dark:hidden"></i>
+                        <i data-lucide="sun" class="w-5 h-5 hidden dark:block text-amber-400"></i>
+                    </button>
+                </div>
+
+                <!-- Пункты меню -->
+                <nav class="space-y-1.5">
+                    <button data-tab="feed" onclick="switchTab('feed')" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl font-medium transition text-left">
+                        <i data-lucide="flame" class="w-5 h-5"></i>
+                        <span>Лента</span>
+                    </button>
+                    <button data-tab="chats" onclick="switchTab('chats')" class="nav-btn w-full flex items-center justify-between px-4 py-3 rounded-2xl font-medium transition text-left">
+                        <div class="flex items-center gap-3.5">
+                            <i data-lucide="message-circle" class="w-5 h-5"></i>
+                            <span>Чаты</span>
+                        </div>
+                        <span id="desktop-unread-badge" class="hidden px-2 py-0.5 text-xs font-bold rounded-full bg-brand-600 text-white">0</span>
+                    </button>
+                    <button data-tab="users" onclick="switchTab('users')" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl font-medium transition text-left">
+                        <i data-lucide="users" class="w-5 h-5"></i>
+                        <span>Люди</span>
+                    </button>
+                    <button data-tab="profile" onclick="switchTab('profile')" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl font-medium transition text-left">
+                        <i data-lucide="user" class="w-5 h-5"></i>
+                        <span>Профиль</span>
+                    </button>
+                </nav>
+
+                <!-- Переключатель тёмной/светлой темы в сайдбаре -->
+                <div class="px-1">
+                    <button type="button" onclick="toggleTheme()"
+                        class="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium transition">
+                        <span class="flex items-center gap-3">
+                            <i data-lucide="moon" class="w-4 h-4 text-indigo-500 dark:hidden"></i>
+                            <i data-lucide="sun" class="w-4 h-4 text-amber-400 hidden dark:block"></i>
+                            <span class="dark:hidden">Тёмная тема</span>
+                            <span class="hidden dark:inline">Светлая тема</span>
+                        </span>
+                        <span class="w-9 h-5 rounded-full bg-slate-300 dark:bg-brand-600 relative transition-colors flex items-center px-0.5">
+                            <span class="w-4 h-4 rounded-full bg-white shadow transform transition-transform dark:translate-x-4"></span>
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Карточка текущего пользователя внизу сайдбара -->
+            <div onclick="switchTab('profile')" class="cursor-pointer p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-brand-500/50 transition flex items-center gap-3 shadow-sm">
+                <div id="sidebar-avatar" class="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden shrink-0 shadow-inner"></div>
+                <div class="min-w-0 flex-1">
+                    <p id="sidebar-name" class="text-sm font-semibold truncate">Пользователь</p>
+                    <p id="sidebar-username" class="text-xs text-brand-600 dark:text-brand-400 font-medium truncate">@user</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Мобильная верхняя шапка -->
+        <header class="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 via-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-md shadow-brand-500/25 border border-white/20">
+                    <svg viewBox="0 0 64 64" class="w-5 h-5" fill="none">
+                        <path d="M16 32H25L30 18L36 46L41 32H48" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <span class="text-base font-bold tracking-tight">Пульс</span>
+                    <span id="mobile-users-counter" class="text-[10px] text-slate-400 block -mt-1 font-medium">сеть нового поколения</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="toggleTheme()" title="Сменить тему" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium active:scale-95 transition">
+                    <i data-lucide="moon" class="w-4 h-4 text-indigo-500 dark:hidden"></i>
+                    <i data-lucide="sun" class="w-4 h-4 text-amber-400 hidden dark:block"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Основная рабочая область -->
+        <main class="flex-1 min-w-0 pb-24 md:pb-6">
+
+            <!-- ВКЛАДКА 1: ЛЕНТА ПОСТОВ -->
+            <section id="tab-feed" class="tab-content max-w-2xl mx-auto p-3 sm:p-6 space-y-4 sm:space-y-6">
+                <!-- Форма создания нового поста -->
+                <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800">
+                    <div class="flex gap-3">
+                        <div id="composer-avatar" class="w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center overflow-hidden shrink-0"></div>
+                        <div class="flex-1 space-y-3">
+                            <textarea id="post-text" rows="2" maxlength="500" placeholder="Что нового? Поделись мыслями..."
+                                class="w-full bg-transparent resize-none outline-none text-sm sm:text-base placeholder:text-slate-400 dark:placeholder:text-slate-500"></textarea>
+
+                            <!-- Поле для ссылки на картинку (скрыто по умолчанию) -->
+                            <div id="post-image-input-wrap" class="hidden">
+                                <input type="url" id="post-image-url" placeholder="Вставь ссылку на картинку (https://...)"
+                                    class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-brand-500 outline-none">
+                            </div>
+
+                            <!-- Выбор настроения / тега -->
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                                <div class="flex items-center gap-1.5 overflow-x-auto py-1 max-w-[200px] sm:max-w-none">
+                                    <button type="button" onclick="toggleImageInput()" class="p-2 rounded-xl text-slate-500 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-slate-800 transition flex items-center gap-1.5 text-xs font-medium shrink-0">
+                                        <i data-lucide="image" class="w-4 h-4"></i>
+                                        <span>Фото</span>
+                                    </button>
+                                    <select id="post-mood" class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 outline-none cursor-pointer shrink-0">
+                                        <option value="">Без тега</option>
+                                        <option value="💡 Идея">💡 Идея</option>
+                                        <option value="🔥 Вайб">🔥 Вайб</option>
+                                        <option value="💻 Код">💻 Код</option>
+                                        <option value="☕ Отдых">☕ Отдых</option>
+                                        <option value="🎵 Музыка">🎵 Музыка</option>
+                                    </select>
+                                </div>
+                                <button onclick="createPost()" id="publish-post-btn" class="px-4.5 sm:px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2 shrink-0">
+                                    <span>Опубликовать</span>
+                                    <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Поток постов -->
+                <div id="feed-list" class="space-y-3.5 sm:space-y-4">
+                    <div class="text-center py-12 text-slate-400">
+                        <div class="w-8 h-8 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+                        <p class="text-sm">Загружаем ленту...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ВКЛАДКА 2: ЛИЧНЫЕ ЧАТЫ -->
+            <section id="tab-chats" class="tab-content hidden h-[calc(100vh-8.5rem)] md:h-[calc(100vh-3rem)] md:p-4 max-w-5xl mx-auto">
+                <div class="bg-white dark:bg-slate-900 md:rounded-3xl shadow-sm border-y md:border border-slate-200/80 dark:border-slate-800 h-full flex overflow-hidden">
+
+                    <!-- Левая панель: Список диалогов и людей -->
+                    <div id="chat-sidebar" class="w-full md:w-80 lg:w-96 border-r border-slate-200/80 dark:border-slate-800 flex flex-col h-full">
+                        <div class="p-3.5 sm:p-4 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h2 class="text-lg font-bold">Сообщения</h2>
+                                    <p class="text-[11px] text-slate-400">Только друзья и активные диалоги</p>
+                                </div>
+                                <button onclick="switchTab('users')" class="px-3 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-500/10 text-brand-600 dark:text-brand-400 hover:bg-brand-100 transition flex items-center gap-1.5 text-xs font-semibold shrink-0" title="Найти друзей">
+                                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                                    <span>Друзья</span>
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                <input type="text" id="chat-search" oninput="renderChatList()" placeholder="Поиск среди друзей..."
+                                    class="w-full pl-9 pr-4 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-brand-500/40">
+                            </div>
+                        </div>
+
+                        <div id="chat-conversations-list" class="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60 pb-16 md:pb-0">
+                            <!-- Список чатов рендерится через JS -->
+                        </div>
+                    </div>
+
+                    <!-- Правая панель: Активное окно переписки -->
+                    <div id="chat-window" class="hidden md:flex flex-1 flex-col h-full bg-slate-50/50 dark:bg-slate-950/40 absolute md:static inset-0 z-30 bg-white dark:bg-slate-900 md:bg-transparent">
+                        <!-- Заглушка, когда чат не выбран -->
+                        <div id="chat-empty-state" class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+                            <div class="w-16 h-16 rounded-3xl bg-brand-50 dark:bg-slate-800 text-brand-600 flex items-center justify-center mb-4">
+                                <i data-lucide="messages-square" class="w-8 h-8"></i>
+                            </div>
+                            <h3 class="text-lg font-bold">Твои личные чаты</h3>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 max-w-xs mt-1">Выбери собеседника слева или нажми на любого пользователя в ленте, чтобы написать ему</p>
+                        </div>
+
+                        <!-- Активный диалог -->
+                        <div id="chat-active-view" class="hidden flex-1 flex flex-col h-full">
+                            <!-- Шапка чата -->
+                            <div class="px-3 sm:px-4 py-2.5 sm:py-3 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between shrink-0">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <button onclick="closeMobileChat()" class="md:hidden p-2.5 -ml-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 active:scale-95 shrink-0">
+                                        <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                                    </button>
+                                    <div id="active-chat-avatar" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center overflow-hidden shrink-0"></div>
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <h3 id="active-chat-name" class="font-bold text-sm sm:text-base leading-tight truncate">Имя</h3>
+                                            <span id="active-chat-username" class="text-xs text-brand-600 dark:text-brand-400 font-medium truncate">@user</span>
+                                        </div>
+                                        <p id="active-chat-bio" class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[170px] sm:max-w-xs">Статус</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Сообщения -->
+                            <div id="chat-messages-container" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 pb-20 md:pb-4">
+                                <!-- Сообщения рендерятся через JS -->
+                            </div>
+
+                            <!-- Поле ввода сообщения -->
+                            <form onsubmit="sendDirectMessage(event)" class="absolute md:static bottom-0 inset-x-0 p-3 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 flex items-center gap-2 shadow-lg md:shadow-none z-20">
+                                <button type="button" id="voice-record-btn" onclick="toggleVoiceRecording()" title="Записать голосовое сообщение"
+                                    class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition shrink-0 flex items-center justify-center active:scale-95">
+                                    <i data-lucide="mic" class="w-5 h-5"></i>
+                                </button>
+                                <button type="button" id="video-record-btn" onclick="toggleVideoRecordingModal()" title="Записать видеосообщение"
+                                    class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition shrink-0 flex items-center justify-center active:scale-95">
+                                    <i data-lucide="video" class="w-5 h-5"></i>
+                                </button>
+                                <input type="text" id="dm-input" autocomplete="off" placeholder="Напиши сообщение..."
+                                    class="flex-1 px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-brand-500/40">
+                                <button type="submit" class="p-3 rounded-2xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white transition shadow-sm shrink-0 flex items-center justify-center">
+                                    <i data-lucide="send" class="w-5 h-5"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ВКЛАДКА 3: СООБЩЕСТВО / ЛЮДИ -->
+            <section id="tab-users" class="tab-content hidden max-w-3xl mx-auto p-3 sm:p-6 space-y-4 sm:space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold">Участники сообщества</h1>
+                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Найди друзей и начни личный диалог в один клик</p>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="users-search" oninput="renderUsersDirectory()" placeholder="Имя или @юзернейм..."
+                            class="w-full pl-9 pr-4 py-3 sm:py-2.5 text-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 outline-none focus:border-brand-500">
+                    </div>
+                </div>
+
+                <div id="users-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                    <!-- Карточки пользователей рендерятся через JS -->
+                </div>
+            </section>
+
+            <!-- ВКЛАДКА 4: ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ -->
+            <section id="tab-profile" class="tab-content hidden max-w-2xl mx-auto p-3 sm:p-6 space-y-4 sm:space-y-6">
+                <div class="bg-white dark:bg-slate-900 rounded-3xl overflow-hidden shadow-sm border border-slate-200/80 dark:border-slate-800">
+                    <div class="h-24 sm:h-28 bg-gradient-to-r from-brand-600 via-indigo-500 to-purple-500"></div>
+                    <div class="px-4 sm:px-6 pb-5 sm:pb-6">
+                        <div class="flex flex-col sm:flex-row sm:items-end justify-between -mt-10 sm:-mt-12 mb-3.5 gap-3">
+                            <div id="profile-avatar" class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl border-4 border-white dark:border-slate-900 flex items-center justify-center overflow-hidden shadow-md"></div>
+                            <button onclick="openEditProfileModal()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 active:scale-95">
+                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                <span>Редактировать профиль</span>
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap items-baseline gap-2">
+                            <h1 id="profile-name" class="text-xl sm:text-2xl font-bold">Имя</h1>
+                            <span id="profile-username" class="text-xs sm:text-sm font-semibold text-brand-600 dark:text-brand-400">@user</span>
+                        </div>
+                        <p id="profile-bio" class="text-slate-600 dark:text-slate-300 text-xs sm:text-sm mt-1">Статус</p>
+                        <div class="flex items-center gap-6 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-sm">
+                            <div>
+                                <span id="profile-posts-count" class="font-bold text-base">0</span>
+                                <span class="text-slate-500 dark:text-slate-400 ml-1 text-xs">постов</span>
+                            </div>
+                            <div>
+                                <span id="profile-likes-count" class="font-bold text-base">0</span>
+                                <span class="text-slate-500 dark:text-slate-400 ml-1 text-xs">лайков собрано</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h2 class="text-base sm:text-lg font-bold px-1">Мои публикации</h2>
+                <div id="profile-posts-list" class="space-y-3.5 sm:space-y-4">
+                    <!-- Посты текущего пользователя -->
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Мобильная нижняя панель навигации -->
+        <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 flex justify-around items-center py-2 px-1 shadow-lg">
+            <button data-tab="feed" onclick="switchTab('feed')" class="mobile-nav-btn flex flex-col items-center gap-1 p-2 rounded-xl text-[11px] font-medium transition active:scale-95">
+                <i data-lucide="flame" class="w-5 h-5"></i>
+                <span>Лента</span>
+            </button>
+            <button data-tab="chats" onclick="switchTab('chats')" class="mobile-nav-btn relative flex flex-col items-center gap-1 p-2 rounded-xl text-[11px] font-medium transition active:scale-95">
+                <i data-lucide="message-circle" class="w-5 h-5"></i>
+                <span>Чаты</span>
+                <span id="mobile-unread-badge" class="hidden absolute top-1.5 right-2 w-2.5 h-2.5 rounded-full bg-brand-600"></span>
+            </button>
+            <button data-tab="users" onclick="switchTab('users')" class="mobile-nav-btn flex flex-col items-center gap-1 p-2 rounded-xl text-[11px] font-medium transition active:scale-95">
+                <i data-lucide="users" class="w-5 h-5"></i>
+                <span>Люди</span>
+            </button>
+            <button data-tab="profile" onclick="switchTab('profile')" class="mobile-nav-btn flex flex-col items-center gap-1 p-2 rounded-xl text-[11px] font-medium transition active:scale-95">
+                <i data-lucide="user" class="w-5 h-5"></i>
+                <span>Профиль</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Модальное окно редактирования профиля -->
+    <div id="edit-profile-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-4">
+        <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-xl border border-slate-200 dark:border-slate-800 animate-fade-in space-y-3.5 sm:space-y-4 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base sm:text-lg font-bold">Редактировать профиль</h3>
+                <button onclick="closeEditProfileModal()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Персонаж</label>
+                <div id="edit-avatar-picker" class="grid grid-cols-4 gap-2"></div>
+            </div>
+            <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Цвет фона</label>
+                <div id="edit-color-picker" class="flex justify-between gap-1.5 sm:gap-2"></div>
+            </div>
+            <div>
+                <label class="block text-xs sm:text-sm font-medium mb-1">Ссылка на своё фото (необязательно)</label>
+                <input type="url" id="edit-avatar-url" placeholder="https://..." class="w-full px-4 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <div>
+                <label class="block text-xs sm:text-sm font-medium mb-1">Имя</label>
+                <input type="text" id="edit-name" maxlength="30" class="w-full px-4 py-3 sm:py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <div>
+                <label class="block text-xs sm:text-sm font-medium mb-1">Юзернейм</label>
+                <div class="relative flex items-center">
+                    <span class="absolute left-4 text-slate-400 font-semibold select-none">@</span>
+                    <input type="text" id="edit-username" minlength="3" maxlength="20" oninput="sanitizeUsernameInput(this)"
+                        class="w-full pl-9 pr-4 py-3 sm:py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs sm:text-sm font-medium mb-1">Статус / О себе</label>
+                <input type="text" id="edit-bio" maxlength="80" class="w-full px-4 py-3 sm:py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeEditProfileModal()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95">Отмена</button>
+                <button onclick="saveProfileChanges()" id="save-profile-btn" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold active:scale-95">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно записи круглого видеосообщения -->
+    <div id="video-record-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-3 sm:p-4">
+        <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 animate-fade-in flex flex-col items-center space-y-4">
+            <div class="flex items-center justify-between w-full">
+                <h3 class="text-base font-bold">Видеосообщение</h3>
+                <button onclick="cancelVideoRecording()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Круглый предпросмотр камеры -->
+            <div class="relative w-56 h-56 rounded-full overflow-hidden bg-slate-950 border-4 border-brand-500 shadow-inner flex items-center justify-center">
+                <video id="video-preview-el" autoplay muted playsinline class="w-full h-full object-cover transform -scale-x-100"></video>
+                <div id="video-record-timer" class="absolute bottom-3 px-3 py-1 rounded-full bg-slate-950/70 text-white text-xs font-semibold backdrop-blur-sm">
+                    0:00
+                </div>
+            </div>
+
+            <p class="text-xs text-slate-500 dark:text-slate-400 text-center">Запиши круглое видео и отправь собеседнику</p>
+
+            <div class="flex items-center gap-3 w-full pt-1">
+                <button onclick="cancelVideoRecording()" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs sm:text-sm font-medium transition">
+                    Отмена
+                </button>
+                <button onclick="stopAndSendVideoRecording()" id="finish-video-btn" class="flex-1 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-rose-500/30 transition flex items-center justify-center gap-2">
+                    <i data-lucide="square" class="w-4 h-4"></i>
+                    <span>Отправить</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK и логика приложения -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Конфигурация Firebase из среды исполнения
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'pulse-social-app';
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // Состояние приложения
+        let currentUser = null;
+        let currentProfile = null;
+        let allUsers = [];
+        let allPosts = [];
+        let allChats = [];
+        let activeTab = 'feed';
+        let activeChatUserId = null;
+        let unsubscribeActiveMessages = null;
+        const openCommentsSet = new Set();
+
+        // Состояние записи голосового сообщения
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecordingVoice = false;
+        let recordingTimerInterval = null;
+        let recordingSeconds = 0;
+
+        // Состояние записи видеосообщения
+        let videoMediaRecorder = null;
+        let videoChunks = [];
+        let videoStreamRef = null;
+        let videoRecordTimerInterval = null;
+        let videoRecordSeconds = 0;
+
+        // Векторные SVG-аватары персонажей
+        const AVATARS = [
+            {
+                id: 'astro',
+                label: 'Космонавт',
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full p-1.5" fill="none"><circle cx="32" cy="34" r="20" fill="#F8FAFC"/><rect x="17" y="22" width="30" height="20" rx="10" fill="#0F172A"/><path d="M22 27C25 24 31 24 35 26" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/><circle cx="11" cy="34" r="3.5" fill="#CBD5E1"/><circle cx="53" cy="34" r="3.5" fill="#CBD5E1"/><path d="M32 14V8" stroke="#F8FAFC" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="7" r="3" fill="#38BDF8"/></svg>`
+            },
+            {
+                id: 'fox',
+                label: 'Лис',
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full p-1.5" fill="none"><path d="M14 14L24 28L12 34L14 14Z" fill="#EA580C"/><path d="M50 14L40 28L52 34L50 14Z" fill="#EA580C"/><path d="M14 34C14 23 22 18 32 18C42 18 50 23 50 34C50 45 41 52 32 52C23 52 14 45 14 34Z" fill="#F97316"/><path d="M14 35C19 35 25 40 32 52C22 51 15 44 14 35Z" fill="#FFF7ED"/><path d="M50 35C45 35 39 40 32 52C42 51 49 44 50 35Z" fill="#FFF7ED"/><circle cx="25" cy="33" r="2.5" fill="#0F172A"/><circle cx="39" cy="33" r="2.5" fill="#0F172A"/><circle cx="32" cy="43" r="3" fill="#0F172A"/></svg>`
+            },
+            {
+                id: 'cyber',
+                label: 'Кибер',
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full p-1.5" fill="none"><circle cx="32" cy="33" r="19" fill="#FDE68A"/><path d="M14 28C14 17 22 12 32 12C42 12 50 17 50 28H14Z" fill="#1E293B"/><rect x="16" y="27" width="32" height="10" rx="5" fill="#06B6D4"/><path d="M20 32H44" stroke="#ECFEFF" stroke-width="2" stroke-linecap="round"/><path d="M26 43C29 45 35 45 38 43" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round"/></svg>`
+            },
+            {
+                id: 'cat',
+                label: 'Кот',
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full p-1.5" fill="none"><path d="M15 13L25 23L14 31L15 13Z" fill="#334155"/><path d="M49 13L39 23L50 31L49 13Z" fill="#334155"/><circle cx="32" cy="35" r="18" fill="#1E293B"/><circle cx="25" cy="33" r="3" fill="#FACC15"/><circle cx="39" cy="33" r="3" fill="#FACC15"/><path d="M29 40L32 42L35 40" stroke="#F472B6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 36H19M10 40H19M45 36H54M45 40H54" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/></svg>`
+            },
+            {
+                id: 'bot',
+                label: 'Робот',
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full p-1.5" fill="none"><rect x="15" y="18" width="34" height="30" rx="9" fill="#E2E8F0"/><rect x="20" y="25" width="24" height="12" rx="6" fill="#0F172A"/><circle cx="26" cy="31" r="2.5" fill="#22D3EE"/><circle cx="38" cy="31" r="2.5" fill="#22D3EE"/><rect x="25" y="41" width="14" height="3" rx="1.5" fill="#64748B"/><path d="M32 18V11" stroke="#E2E8F0" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="10" r="3.5" fill="#F43F5E"/></svg>`
+            },
+            {
+                id: 'panda',
+                label: 'Панда',
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full p-1.5" fill="none"><circle cx="17" cy="19" r="7" fill="#0F172A"/><circle cx="47" cy="19" r="7" fill="#0F172A"/><circle cx="32" cy="35" r="18" fill="#FFFFFF"/><ellipse cx="24" cy="33" rx="5" ry="6" transform="rotate(-15 24 33)" fill="#0F172A"/><ellipse cx="40" cy="33" rx="5" ry="6" transform="rotate(15 40 33)" fill="#0F172A"/><circle cx="24.5" cy="32" r="1.8" fill="#FFFFFF"/><circle cx="39.5" cy="32" r="1.8" fill="#FFFFFF"/><ellipse cx="32" cy="41" rx="3.5" ry="2.2" fill="#0F172A"/></svg>`
+            },
+            {
+                id: 'dj',
+                label: 'Диджей',
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full p-1.5" fill="none"><path d="M14 33C14 21 22 14 32 14C42 14 50 21 50 33" stroke="#F43F5E" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="35" r="16" fill="#FDBA74"/><rect x="11" y="28" width="6" height="13" rx="3" fill="#1E293B"/><rect x="47" y="28" width="6" height="13" rx="3" fill="#1E293B"/><rect x="20" y="30" width="10" height="6" rx="2" fill="#0F172A"/><rect x="34" y="30" width="10" height="6" rx="2" fill="#0F172A"/><path d="M30 32H34" stroke="#0F172A" stroke-width="2"/><path d="M27 43C30 45 34 45 37 43" stroke="#0F172A" stroke-width="2.2" stroke-linecap="round"/></svg>`
+            },
+            {
+                id: 'alien',
+                label: 'Пришелец',
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full p-1.5" fill="none"><path d="M32 13C20 13 15 22 16 33C17 44 25 52 32 52C39 52 47 44 48 33C49 22 44 13 32 13Z" fill="#4ADE80"/><ellipse cx="24" cy="33" rx="4.5" ry="7" transform="rotate(-22 24 33)" fill="#0F172A"/><ellipse cx="40" cy="33" rx="4.5" ry="7" transform="rotate(22 40 33)" fill="#0F172A"/><circle cx="23" cy="30" r="1.5" fill="#FFFFFF"/><circle cx="39" cy="30" r="1.5" fill="#FFFFFF"/><path d="M29 44C31 45.5 33 45.5 35 44" stroke="#065F46" stroke-width="2" stroke-linecap="round"/></svg>`
+            }
+        ];
+
+        const COLORS = [
+            'bg-gradient-to-tr from-blue-600 to-cyan-400',
+            'bg-gradient-to-tr from-indigo-600 to-purple-500',
+            'bg-gradient-to-tr from-fuchsia-600 to-pink-500',
+            'bg-gradient-to-tr from-emerald-600 to-teal-400',
+            'bg-gradient-to-tr from-amber-500 to-orange-500',
+            'bg-gradient-to-tr from-slate-700 to-slate-500'
+        ];
+        let selectedAvatarId = AVATARS[0].id;
+        let selectedColor = COLORS[0];
+        let editSelectedAvatarId = AVATARS[0].id;
+        let editSelectedColor = COLORS[0];
+
+        // Генерация внутреннего содержимого аватара (своя картинка или SVG-персонаж)
+        function getAvatarInnerHTML(userObj) {
+            if (userObj?.avatarUrl) {
+                return `<img src="${escapeHtml(userObj.avatarUrl)}" alt="Аватар" onerror="this.style.display='none'" class="w-full h-full object-cover">`;
+            }
+            const found = AVATARS.find(a => a.id === userObj?.avatarId) || AVATARS[0];
+            return found.svg;
+        }
+
+        // Инициализация пикеров аватара
+        function initOnboardingPickers() {
+            const avatarGrid = document.getElementById('avatar-emoji-picker');
+            const colorGrid = document.getElementById('avatar-color-picker');
+
+            avatarGrid.innerHTML = AVATARS.map(av => `
+                <button type="button" onclick="selectAvatar('${av.id}')" title="${av.label}"
+                    class="h-14 rounded-2xl p-1 flex items-center justify-center transition ${
+                        av.id === selectedAvatarId
+                            ? 'bg-brand-100 dark:bg-brand-500/25 ring-2 ring-brand-500 scale-105'
+                            : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }">${av.svg}</button>
+            `).join('');
+
+            colorGrid.innerHTML = COLORS.map(color => `
+                <button type="button" onclick="selectColor('${color}')"
+                    class="w-9 h-9 rounded-full ${color} transition transform ${
+                        color === selectedColor ? 'ring-4 ring-offset-2 ring-brand-500 dark:ring-offset-slate-900 scale-110' : 'opacity-80 hover:opacity-100'
+                    }"></button>
+            `).join('');
+        }
+
+        function initEditPickers() {
+            const avatarGrid = document.getElementById('edit-avatar-picker');
+            const colorGrid = document.getElementById('edit-color-picker');
+            if (!avatarGrid || !colorGrid) return;
+
+            avatarGrid.innerHTML = AVATARS.map(av => `
+                <button type="button" onclick="selectEditAvatar('${av.id}')" title="${av.label}"
+                    class="h-12 rounded-2xl p-1 flex items-center justify-center transition ${
+                        av.id === editSelectedAvatarId
+                            ? 'bg-brand-100 dark:bg-brand-500/25 ring-2 ring-brand-500 scale-105'
+                            : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }">${av.svg}</button>
+            `).join('');
+
+            colorGrid.innerHTML = COLORS.map(color => `
+                <button type="button" onclick="selectEditColor('${color}')"
+                    class="w-8 h-8 rounded-full ${color} transition transform ${
+                        color === editSelectedColor ? 'ring-4 ring-offset-2 ring-brand-500 dark:ring-offset-slate-900 scale-110' : 'opacity-80 hover:opacity-100'
+                    }"></button>
+            `).join('');
+        }
+
+        window.selectAvatar = (avatarId) => {
+            selectedAvatarId = avatarId;
+            initOnboardingPickers();
+        };
+
+        window.selectColor = (color) => {
+            selectedColor = color;
+            initOnboardingPickers();
+        };
+
+        window.selectEditAvatar = (avatarId) => {
+            editSelectedAvatarId = avatarId;
+            initEditPickers();
+        };
+
+        window.selectEditColor = (color) => {
+            editSelectedColor = color;
+            initEditPickers();
+        };
+
+        window.selectColor = (color) => {
+            selectedColor = color;
+            initOnboardingPickers();
+        };
+
+        // Очистка и форматирование ввода юзернейма (только a-z, 0-9, _)
+        window.sanitizeUsernameInput = (inputEl) => {
+            inputEl.value = inputEl.value.toLowerCase().replace(/[^a-z0-9_]/g, '');
+        };
+
+        // Проверка уникальности юзернейма в Firestore
+        async function isUsernameTaken(username, excludeUid = null) {
+            const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'users');
+            const snap = await getDocs(usersCol);
+            return snap.docs.some(d => {
+                const data = d.data();
+                return data.uid !== excludeUid && (data.username || '').toLowerCase() === username.toLowerCase();
+            });
+        }
+
+        // Показ всплывающих уведомлений
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const bg = type === 'error'
+                ? 'bg-rose-600 text-white'
+                : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900';
+            el.className = `${bg} px-4 py-3 rounded-2xl shadow-lg text-sm font-medium animate-fade-in pointer-events-auto flex items-center gap-2`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.25s';
+                setTimeout(() => el.remove(), 250);
+            }, 3000);
+        }
+
+        // Экранирование HTML для безопасности (защита от XSS)
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Форматирование времени
+        function formatTime(timestamp) {
+            if (!timestamp) return 'только что';
+            const date = new Date(timestamp);
+            const now = new Date();
+            const diffSec = Math.floor((now - date) / 1000);
+            if (diffSec < 60) return 'только что';
+            if (diffSec < 3600) return `${Math.floor(diffSec / 60)} мин. назад`;
+            if (date.toDateString() === now.toDateString()) {
+                return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            }
+            return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+        }
+
+        // Аутентификация при запуске
+        async function initAuth() {
+            initOnboardingPickers();
+            lucide.createIcons();
+
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) {
+                console.error('Ошибка входа:', err);
+                showToast('Ошибка подключения к серверу', 'error');
+            }
+        }
+
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) return;
+            currentUser = user;
+
+            try {
+                const profileRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid);
+                const snap = await getDoc(profileRef);
+
+                if (snap.exists()) {
+                    currentProfile = snap.data();
+                    enterApp();
+                } else {
+                    document.getElementById('auth-loading').classList.add('hidden');
+                    document.getElementById('onboarding-form').classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error('Ошибка загрузки профиля:', err);
+                document.getElementById('auth-loading').classList.add('hidden');
+                document.getElementById('onboarding-form').classList.remove('hidden');
+            }
+        });
+
+        // Обработка формы создания профиля
+        document.getElementById('onboarding-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser) return;
+
+            const name = document.getElementById('input-name').value.trim();
+            const username = document.getElementById('input-username').value.trim().toLowerCase();
+            const bio = document.getElementById('input-bio').value.trim() || 'Новый участник Пульса ✨';
+            const avatarUrl = document.getElementById('input-avatar-url').value.trim();
+
+            if (!name) return;
+            if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+                showToast('Юзернейм должен содержать от 3 до 20 символов (a-z, 0-9, _)', 'error');
+                return;
+            }
+
+            const submitBtn = document.getElementById('onboarding-submit-btn');
+            submitBtn.disabled = true;
+
+            try {
+                await seedDemoCommunityIfEmpty();
+
+                const taken = await isUsernameTaken(username, currentUser.uid);
+                if (taken) {
+                    showToast('Этот юзернейм уже занят, выбери другой', 'error');
+                    submitBtn.disabled = false;
+                    return;
+                }
+
+                currentProfile = {
+                    uid: currentUser.uid,
+                    name,
+                    username,
+                    bio,
+                    avatarId: selectedAvatarId,
+                    avatarUrl,
+                    color: selectedColor,
+                    friends: ['pulse-bot-welcome'],
+                    createdAt: Date.now()
+                };
+
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid), currentProfile);
+                enterApp();
+                showToast(`Добро пожаловать, ${name} (@${username})!`);
+            } catch (err) {
+                console.error(err);
+                showToast('Ошибка при сохранении профиля', 'error');
+            } finally {
+                submitBtn.disabled = false;
+            }
+        });
+
+        // Добавление приветственного бота и первого поста, если сообщество совсем пустое
+        async function seedDemoCommunityIfEmpty() {
+            const botId = 'pulse-bot-welcome';
+            const botRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', botId);
+            const botSnap = await getDoc(botRef);
+            if (!botSnap.exists()) {
+                await setDoc(botRef, {
+                    uid: botId,
+                    name: 'Алиса • Гид Пульса',
+                    username: 'alice_guide',
+                    bio: 'Помогаю освоиться в новой соцсети 👋 Напиши мне в чат!',
+                    avatarId: 'bot',
+                    avatarUrl: '',
+                    color: 'bg-gradient-to-tr from-indigo-600 to-purple-500',
+                    createdAt: Date.now() - 100000
+                });
+
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'posts'), {
+                    authorId: botId,
+                    authorName: 'Алиса • Гид Пульса',
+                    authorUsername: 'alice_guide',
+                    authorAvatarId: 'bot',
+                    authorAvatarUrl: '',
+                    authorColor: 'bg-gradient-to-tr from-indigo-600 to-purple-500',
+                    text: 'Привет всем! Добро пожаловать в «Пульс» — твою новую социальную сеть. Здесь можно делиться мыслями в общей ленте, ставить лайки, оставлять комментарии и переписываться в личных чатах. Попробуй написать первый пост или открой вкладку «Чаты»!',
+                    mood: '🔥 Вайб',
+                    imageUrl: '',
+                    likes: [botId],
+                    comments: [
+                        {
+                            id: 'c1',
+                            authorId: botId,
+                            authorName: 'Алиса • Гид Пульса',
+                            authorUsername: 'alice_guide',
+                            authorAvatarId: 'bot',
+                            authorAvatarUrl: '',
+                            text: 'Кстати, нажми на моё имя, чтобы сразу перейти в личный диалог со мной!',
+                            createdAt: Date.now() - 50000
+                        }
+                    ],
+                    createdAt: Date.now() - 60000
+                });
+            }
+        }
+
+        // Вход в основной интерфейс
+        function enterApp() {
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+            updateProfileUI();
+            switchTab('feed');
+            startRealtimeSubscriptions();
+            lucide.createIcons();
+        }
+
+        // Обновление данных профиля во всех элементах UI
+        function updateProfileUI() {
+            if (!currentProfile) return;
+            const applyAvatar = (elId, baseClasses) => {
+                const el = document.getElementById(elId);
+                if (!el) return;
+                el.className = `${baseClasses} ${currentProfile.color || COLORS[0]} text-white overflow-hidden`;
+                el.innerHTML = getAvatarInnerHTML(currentProfile);
+            };
+
+            applyAvatar('sidebar-avatar', 'w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-inner');
+            applyAvatar('composer-avatar', 'w-11 h-11 rounded-full flex items-center justify-center shrink-0');
+            applyAvatar('profile-avatar', 'w-24 h-24 rounded-3xl border-4 border-white dark:border-slate-900 flex items-center justify-center shadow-md');
+
+            const handle = currentProfile.username ? `@${currentProfile.username}` : '';
+            document.getElementById('sidebar-name').textContent = currentProfile.name;
+            document.getElementById('sidebar-username').textContent = handle || currentProfile.bio;
+            document.getElementById('profile-name').textContent = currentProfile.name;
+            document.getElementById('profile-username').textContent = handle;
+            document.getElementById('profile-bio').textContent = currentProfile.bio;
+        }
+
+        // Подписка на изменения в реальном времени (Пользователи, Посты, Чаты)
+        function startRealtimeSubscriptions() {
+            // 1. Все пользователи
+            const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'users');
+            onSnapshot(usersCol, (snapshot) => {
+                allUsers = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderUsersDirectory();
+                renderChatList();
+                renderFeed();
+                renderMyPosts();
+            }, (err) => console.error('Ошибка подписки на пользователей:', err));
+
+            // 2. Общая лента постов
+            const postsCol = collection(db, 'artifacts', appId, 'public', 'data', 'posts');
+            onSnapshot(postsCol, (snapshot) => {
+                allPosts = snapshot.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                renderFeed();
+                renderMyPosts();
+            }, (err) => console.error('Ошибка подписки на посты:', err));
+
+            // 3. Метаданные личных чатов
+            const chatsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chats');
+            onSnapshot(chatsCol, (snapshot) => {
+                allChats = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderChatList();
+            }, (err) => console.error('Ошибка подписки на чаты:', err));
+        }
+
+        // Переключение вкладок навигации
+        window.switchTab = (tabName) => {
+            activeTab = tabName;
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById(`tab-${tabName}`);
+            if (target) target.classList.remove('hidden');
+
+            // Подсветка кнопок на десктопе
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === tabName;
+                btn.className = `nav-btn w-full flex items-center justify-between px-4 py-3 rounded-2xl font-medium transition text-left ${
+                    isActive
+                        ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/70'
+                }`;
+            });
+
+            // Подсветка кнопок на мобильном
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === tabName;
+                btn.classList.toggle('text-brand-600', isActive);
+                btn.classList.toggle('dark:text-brand-400', isActive);
+                btn.classList.toggle('text-slate-500', !isActive);
+            });
+
+            lucide.createIcons();
+        };
+
+        // --- ЛОГИКА ЛЕНТЫ ПОСТОВ ---
+
+        window.toggleImageInput = () => {
+            const wrap = document.getElementById('post-image-input-wrap');
+            wrap.classList.toggle('hidden');
+            if (!wrap.classList.contains('hidden')) {
+                document.getElementById('post-image-url').focus();
+            }
+        };
+
+        window.createPost = async () => {
+            if (!currentUser || !currentProfile) return;
+            const textEl = document.getElementById('post-text');
+            const imgEl = document.getElementById('post-image-url');
+            const moodEl = document.getElementById('post-mood');
+
+            const text = textEl.value.trim();
+            const imageUrl = imgEl.value.trim();
+            const mood = moodEl.value;
+
+            if (!text && !imageUrl) {
+                showToast('Напиши текст или добавь ссылку на фото', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('publish-post-btn');
+            btn.disabled = true;
+
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'posts'), {
+                    authorId: currentUser.uid,
+                    authorName: currentProfile.name,
+                    authorUsername: currentProfile.username || '',
+                    authorAvatarId: currentProfile.avatarId || 'astro',
+                    authorAvatarUrl: currentProfile.avatarUrl || '',
+                    authorColor: currentProfile.color,
+                    text,
+                    imageUrl,
+                    mood,
+                    likes: [],
+                    comments: [],
+                    createdAt: Date.now()
+                });
+
+                textEl.value = '';
+                imgEl.value = '';
+                moodEl.value = '';
+                document.getElementById('post-image-input-wrap').classList.add('hidden');
+                showToast('Пост опубликован!');
+            } catch (err) {
+                console.error(err);
+                showToast('Не удалось опубликовать пост', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        function createPostCardHTML(post) {
+            const isLiked = Array.isArray(post.likes) && post.likes.includes(currentUser.uid);
+            const likesCount = Array.isArray(post.likes) ? post.likes.length : 0;
+            const comments = Array.isArray(post.comments) ? post.comments : [];
+            const isCommentsOpen = openCommentsSet.has(post.id);
+            const isOwnPost = post.authorId === currentUser.uid;
+            const authorUserObj = allUsers.find(u => u.uid === post.authorId);
+            const authorUsername = authorUserObj?.username || post.authorUsername || '';
+            const authorAvatarData = {
+                avatarId: authorUserObj?.avatarId || post.authorAvatarId || 'astro',
+                avatarUrl: authorUserObj?.avatarUrl ?? post.authorAvatarUrl ?? ''
+            };
+            const authorColor = authorUserObj?.color || post.authorColor || COLORS[0];
+
+            return `
+                <article class="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 animate-fade-in">
+                    <!-- Шапка поста -->
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                        <div onclick="${!isOwnPost ? `startChatWithUser('${post.authorId}')` : `switchTab('profile')`}"
+                            class="flex items-center gap-3 cursor-pointer group min-w-0">
+                            <div class="w-10 h-10 rounded-full ${authorColor} text-white flex items-center justify-center overflow-hidden shrink-0">
+                                ${getAvatarInnerHTML(authorAvatarData)}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-bold text-sm sm:text-base group-hover:text-brand-600 transition truncate">${escapeHtml(post.authorName)}</span>
+                                    ${authorUsername ? `<span class="text-xs text-slate-400 dark:text-slate-500 font-medium">@${escapeHtml(authorUsername)}</span>` : ''}
+                                    ${post.mood ? `<span class="px-2 py-0.5 text-xs rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">${escapeHtml(post.mood)}</span>` : ''}
+                                </div>
+                                <p class="text-xs text-slate-400">${formatTime(post.createdAt)}</p>
+                            </div>
+                        </div>
+
+                        ${!isOwnPost ? `
+                            <button onclick="startChatWithUser('${post.authorId}')" title="Написать в личку"
+                                class="p-2 rounded-xl text-slate-400 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-slate-800 transition">
+                                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+
+                    <!-- Контент поста -->
+                    ${post.text ? `<p class="text-sm sm:text-base leading-relaxed whitespace-pre-line mb-3 text-slate-800 dark:text-slate-200">${escapeHtml(post.text)}</p>` : ''}
+
+                    ${post.imageUrl ? `
+                        <div class="mb-3 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-800">
+                            <img src="${escapeHtml(post.imageUrl)}" alt="Вложение" loading="lazy"
+                                onerror="this.src='https://placehold.co/600x340/1e293b/94a3b8?text=Изображение+недоступно'"
+                                class="w-full max-h-96 object-cover">
+                        </div>
+                    ` : ''}
+
+                    <!-- Кнопки реакций -->
+                    <div class="flex items-center gap-4 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                        <button onclick="toggleLike('${post.id}')"
+                            class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium transition ${
+                                isLiked
+                                    ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-600'
+                                    : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }">
+                            <i data-lucide="heart" class="w-4 h-4 ${isLiked ? 'fill-rose-600' : ''}"></i>
+                            <span>${likesCount}</span>
+                        </button>
+
+                        <button onclick="toggleComments('${post.id}')"
+                            class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                            <i data-lucide="message-square" class="w-4 h-4"></i>
+                            <span>${comments.length}</span>
+                        </button>
+                    </div>
+
+                    <!-- Секция комментариев -->
+                    <div id="comments-${post.id}" class="${isCommentsOpen ? '' : 'hidden'} mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-3">
+                        <div class="space-y-2.5 max-h-60 overflow-y-auto">
+                            ${comments.length === 0
+                                ? `<p class="text-xs text-slate-400 text-center py-2">Пока нет комментариев. Будь первым!</p>`
+                                : comments.map(c => {
+                                    const cUser = allUsers.find(u => u.uid === c.authorId);
+                                    const cUsername = cUser?.username || c.authorUsername || '';
+                                    const cAvatarData = {
+                                        avatarId: cUser?.avatarId || c.authorAvatarId || 'astro',
+                                        avatarUrl: cUser?.avatarUrl ?? c.authorAvatarUrl ?? ''
+                                    };
+                                    const cColor = cUser?.color || c.authorColor || COLORS[0];
+                                    return `
+                                    <div class="flex items-start gap-2.5 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-2xl">
+                                        <div class="w-7 h-7 rounded-full ${cColor} flex items-center justify-center overflow-hidden shrink-0 mt-0.5">
+                                            ${getAvatarInnerHTML(cAvatarData)}
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-baseline justify-between gap-2">
+                                                <div class="flex items-baseline gap-1.5 min-w-0">
+                                                    <span class="text-xs font-bold truncate">${escapeHtml(c.authorName)}</span>
+                                                    ${cUsername ? `<span class="text-[11px] text-slate-400 truncate">@${escapeHtml(cUsername)}</span>` : ''}
+                                                </div>
+                                                <span class="text-[11px] text-slate-400 shrink-0">${formatTime(c.createdAt)}</span>
+                                            </div>
+                                            <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 mt-0.5 break-words">${escapeHtml(c.text)}</p>
+                                        </div>
+                                    </div>
+                                `;
+                                }).join('')
+                            }
+                        </div>
+
+                        <form onsubmit="submitComment(event, '${post.id}')" class="flex items-center gap-2">
+                            <input type="text" id="comment-input-${post.id}" placeholder="Написать комментарий..." required maxlength="250"
+                                class="flex-1 px-3.5 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-brand-500/40">
+                            <button type="submit" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
+                                Отправить
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            `;
+        }
+
+        function renderFeed() {
+            const container = document.getElementById('feed-list');
+            if (!currentUser) return;
+            if (allPosts.length === 0) {
+                container.innerHTML = `<div class="text-center py-12 text-slate-400">В ленте пока пусто. Опубликуй первый пост!</div>`;
+                return;
+            }
+            container.innerHTML = allPosts.map(createPostCardHTML).join('');
+            lucide.createIcons();
+        }
+
+        function renderMyPosts() {
+            if (!currentUser) return;
+            const myPosts = allPosts.filter(p => p.authorId === currentUser.uid);
+            const totalLikes = myPosts.reduce((sum, p) => sum + (Array.isArray(p.likes) ? p.likes.length : 0), 0);
+
+            document.getElementById('profile-posts-count').textContent = myPosts.length;
+            document.getElementById('profile-likes-count').textContent = totalLikes;
+
+            const container = document.getElementById('profile-posts-list');
+            if (myPosts.length === 0) {
+                container.innerHTML = `<div class="bg-white dark:bg-slate-900 rounded-3xl p-8 text-center text-sm text-slate-400 border border-slate-200/80 dark:border-slate-800">У тебя пока нет публикаций</div>`;
+                return;
+            }
+            container.innerHTML = myPosts.map(createPostCardHTML).join('');
+            lucide.createIcons();
+        }
+
+        window.toggleLike = async (postId) => {
+            if (!currentUser) return;
+            const post = allPosts.find(p => p.id === postId);
+            if (!post) return;
+
+            const likes = Array.isArray(post.likes) ? [...post.likes] : [];
+            const idx = likes.indexOf(currentUser.uid);
+            if (idx >= 0) {
+                likes.splice(idx, 1);
+            } else {
+                likes.push(currentUser.uid);
+            }
+
+            try {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { likes });
+            } catch (err) {
+                console.error('Ошибка лайка:', err);
+                showToast('Не удалось поставить лайк', 'error');
+            }
+        };
+
+        window.toggleComments = (postId) => {
+            if (openCommentsSet.has(postId)) {
+                openCommentsSet.delete(postId);
+            } else {
+                openCommentsSet.add(postId);
+            }
+            renderFeed();
+            renderMyPosts();
+        };
+
+        window.submitComment = async (e, postId) => {
+            e.preventDefault();
+            if (!currentUser || !currentProfile) return;
+
+            const input = document.getElementById(`comment-input-${postId}`);
+            const text = input ? input.value.trim() : '';
+            if (!text) return;
+
+            const post = allPosts.find(p => p.id === postId);
+            if (!post) return;
+
+            const comments = Array.isArray(post.comments) ? [...post.comments] : [];
+            comments.push({
+                id: 'c_' + Math.random().toString(36).substr(2, 9),
+                authorId: currentUser.uid,
+                authorName: currentProfile.name,
+                authorUsername: currentProfile.username || '',
+                authorAvatarId: currentProfile.avatarId || 'astro',
+                authorAvatarUrl: currentProfile.avatarUrl || '',
+                authorColor: currentProfile.color,
+                text,
+                createdAt: Date.now()
+            });
+
+            try {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', postId), { comments });
+                if (input) input.value = '';
+                showToast('Комментарий добавлен');
+            } catch (err) {
+                console.error(err);
+                showToast('Не удалось отправить комментарий', 'error');
+            }
+        };
+
+        // Переключение статуса дружбы (добавить / удалить из друзей)
+        window.toggleFriend = async (targetUid) => {
+            if (!currentUser || !currentProfile || targetUid === currentUser.uid) return;
+            const currentFriends = Array.isArray(currentProfile.friends) ? [...currentProfile.friends] : [];
+            const idx = currentFriends.indexOf(targetUid);
+            let added = false;
+
+            if (idx >= 0) {
+                currentFriends.splice(idx, 1);
+            } else {
+                currentFriends.push(targetUid);
+                added = true;
+            }
+
+            currentProfile.friends = currentFriends;
+            renderUsersDirectory();
+            renderChatList();
+
+            try {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid), {
+                    friends: currentFriends
+                });
+                const targetUser = allUsers.find(u => u.uid === targetUid);
+                showToast(added
+                    ? `${targetUser?.name || 'Пользователь'} добавлен в друзья`
+                    : `${targetUser?.name || 'Пользователь'} удалён из друзей`
+                );
+            } catch (err) {
+                console.error('Ошибка обновления списка друзей:', err);
+                showToast('Не удалось обновить список друзей', 'error');
+            }
+        };
+
+        // --- ЛОГИКА ЛИЧНЫХ ЧАТОВ 1-НА-1 ---
+
+        function getDeterministicChatId(uid1, uid2) {
+            return [uid1, uid2].sort().join('_');
+        }
+
+        window.startChatWithUser = (targetUserId) => {
+            if (!currentUser || targetUserId === currentUser.uid) return;
+            switchTab('chats');
+            openDirectChat(targetUserId);
+        };
+
+        window.renderChatList = () => {
+            if (!currentUser) return;
+            const search = (document.getElementById('chat-search')?.value || '').trim().toLowerCase();
+            const container = document.getElementById('chat-conversations-list');
+
+            const cleanSearch = search.replace(/^@/, '');
+            const friendIds = new Set(Array.isArray(currentProfile?.friends) ? currentProfile.friends : []);
+
+            const visibleUsers = allUsers
+                .filter(u => u.uid !== currentUser.uid)
+                .filter(u => {
+                    const chatId = getDeterministicChatId(currentUser.uid, u.uid);
+                    const hasChatHistory = allChats.some(c => c.id === chatId && c.lastMessage);
+                    const isActive = activeChatUserId === u.uid;
+                    // Показываем только друзей или собеседников с уже начатой перепиской
+                    return friendIds.has(u.uid) || hasChatHistory || isActive;
+                })
+                .filter(u =>
+                    u.name.toLowerCase().includes(search) ||
+                    (u.username && u.username.toLowerCase().includes(cleanSearch)) ||
+                    (u.bio && u.bio.toLowerCase().includes(search))
+                )
+                .map(u => {
+                    const chatId = getDeterministicChatId(currentUser.uid, u.uid);
+                    const chatMeta = allChats.find(c => c.id === chatId);
+                    return { user: u, chatMeta, isFriend: friendIds.has(u.uid) };
+                })
+                .sort((a, b) => (b.chatMeta?.updatedAt || 0) - (a.chatMeta?.updatedAt || 0));
+
+            if (visibleUsers.length === 0) {
+                container.innerHTML = `
+                    <div class="p-6 text-center space-y-3">
+                        <p class="text-sm text-slate-400">${search ? 'Среди друзей никого не найдено' : 'В списке чатов пока пусто'}</p>
+                        ${!search ? `
+                            <button onclick="switchTab('users')" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition inline-flex items-center gap-1.5">
+                                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                                <span>Найти друзей во вкладке «Люди»</span>
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = visibleUsers.map(({ user, chatMeta, isFriend }) => {
+                const isSelected = activeChatUserId === user.uid;
+                const preview = chatMeta?.lastMessage
+                    ? escapeHtml(chatMeta.lastMessage)
+                    : `<span class="text-brand-600 dark:text-brand-400">Начать диалог...</span>`;
+
+                return `
+                    <button onclick="openDirectChat('${user.uid}')"
+                        class="w-full p-3.5 flex items-center gap-3 text-left transition ${
+                            isSelected
+                                ? 'bg-brand-50/90 dark:bg-brand-500/15'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                        }">
+                        <div class="relative shrink-0">
+                            <div class="w-11 h-11 rounded-full ${user.color || COLORS[0]} text-white flex items-center justify-center overflow-hidden">
+                                ${getAvatarInnerHTML(user)}
+                            </div>
+                            ${isFriend ? `<span title="Ваш друг" class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900"></span>` : ''}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-baseline gap-1.5 min-w-0">
+                                    <span class="font-semibold text-sm truncate">${escapeHtml(user.name)}</span>
+                                    ${user.username ? `<span class="text-[11px] text-slate-400 truncate">@${escapeHtml(user.username)}</span>` : ''}
+                                </div>
+                                ${chatMeta?.updatedAt ? `<span class="text-[11px] text-slate-400 shrink-0">${formatTime(chatMeta.updatedAt)}</span>` : ''}
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${preview}</p>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        };
+
+        window.openDirectChat = (targetUserId) => {
+            if (!currentUser) return;
+            const targetUser = allUsers.find(u => u.uid === targetUserId);
+            if (!targetUser) return;
+
+            activeChatUserId = targetUserId;
+            renderChatList();
+
+            // Адаптивное открытие чата на весь экран смартфона
+            document.getElementById('chat-window').classList.remove('hidden');
+            document.getElementById('chat-window').classList.add('flex');
+
+            document.getElementById('chat-empty-state').classList.add('hidden');
+            document.getElementById('chat-active-view').classList.remove('hidden');
+
+            const avatarEl = document.getElementById('active-chat-avatar');
+            avatarEl.className = `w-9 h-9 sm:w-10 sm:h-10 rounded-full ${targetUser.color || COLORS[0]} text-white flex items-center justify-center overflow-hidden shrink-0`;
+            avatarEl.innerHTML = getAvatarInnerHTML(targetUser);
+            document.getElementById('active-chat-name').textContent = targetUser.name;
+            document.getElementById('active-chat-username').textContent = targetUser.username ? `@${targetUser.username}` : '';
+            document.getElementById('active-chat-bio').textContent = targetUser.bio || 'В сети';
+
+            // Отписываемся от прошлого чата, если был открыт
+            if (unsubscribeActiveMessages) {
+                unsubscribeActiveMessages();
+                unsubscribeActiveMessages = null;
+            }
+
+            const chatId = getDeterministicChatId(currentUser.uid, targetUserId);
+            const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', 'chats', chatId, 'messages');
+
+            unsubscribeActiveMessages = onSnapshot(messagesCol, (snapshot) => {
+                const msgs = snapshot.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+                renderMessages(msgs, targetUser);
+            }, (err) => console.error('Ошибка чтения сообщений:', err));
+
+            setTimeout(() => document.getElementById('dm-input')?.focus(), 100);
+            lucide.createIcons();
+        };
+
+        window.closeMobileChat = () => {
+            activeChatUserId = null;
+            document.getElementById('chat-window').classList.add('hidden');
+            document.getElementById('chat-window').classList.remove('flex');
+            renderChatList();
+        };
+
+        function renderMessages(messages, targetUser) {
+            const container = document.getElementById('chat-messages-container');
+            if (messages.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400">
+                        <div class="w-16 h-16 rounded-full ${targetUser.color || COLORS[0]} flex items-center justify-center overflow-hidden mb-3 shadow-md">
+                            ${getAvatarInnerHTML(targetUser)}
+                        </div>
+                        <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Начни общение с ${escapeHtml(targetUser.name)}</p>
+                        <p class="text-xs mt-1">Сообщения и голосовые доставляются мгновенно</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = messages.map(msg => {
+                const isMine = msg.senderId === currentUser.uid;
+                return `
+                    <div class="flex ${isMine ? 'justify-end' : 'justify-start'} animate-fade-in">
+                        <div class="max-w-[85%] sm:max-w-[70%] px-4 py-2.5 rounded-2xl text-sm shadow-sm ${
+                            isMine
+                                ? 'bg-brand-600 text-white rounded-br-sm'
+                                : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200/70 dark:border-slate-700/70 rounded-bl-sm'
+                        }">
+                            ${msg.type === 'video' && msg.videoData ? `
+                                <div class="flex flex-col items-center space-y-2 py-1">
+                                    <div class="relative w-44 h-44 sm:w-48 sm:h-48 rounded-full overflow-hidden bg-slate-950 border-2 border-white/30 shadow-md">
+                                        <video src="${escapeHtml(msg.videoData)}" controls playsinline
+                                            class="w-full h-full object-cover">
+                                        </video>
+                                    </div>
+                                    <div class="flex items-center justify-between w-full px-2 text-xs font-medium opacity-90">
+                                        <span>Видеосообщение</span>
+                                        <span>${msg.duration || '0:05'}</span>
+                                    </div>
+                                </div>
+                            ` : msg.type === 'voice' && msg.audioData ? `
+                                <div class="flex items-center gap-3 min-w-[200px] sm:min-w-[240px] py-1">
+                                    <button type="button" onclick="playVoiceMessage(this, '${escapeHtml(msg.audioData)}')"
+                                        class="w-10 h-10 rounded-full ${isMine ? 'bg-white text-brand-600' : 'bg-brand-600 text-white'} flex items-center justify-center shadow-sm shrink-0 transition transform active:scale-95">
+                                        <i data-lucide="play" class="w-5 h-5 ml-0.5"></i>
+                                    </button>
+                                    <div class="flex-1 space-y-1">
+                                        <div class="flex items-center justify-between text-xs font-medium opacity-90">
+                                            <span>Голосовое сообщение</span>
+                                            <span>${msg.duration || '0:05'}</span>
+                                        </div>
+                                        <div class="w-full h-2 rounded-full bg-black/10 dark:bg-white/20 overflow-hidden flex items-center">
+                                            <div class="h-full w-full bg-current opacity-60 rounded-full"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ` : `
+                                <p class="whitespace-pre-line break-words">${escapeHtml(msg.text)}</p>
+                            `}
+                            <p class="text-[10px] mt-1 text-right ${isMine ? 'text-brand-100' : 'text-slate-400'}">
+                                ${formatTime(msg.createdAt)}
+                            </p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // --- УПРАВЛЕНИЕ ЗАПИСЬЮ ВИДЕОСООБЩЕНИЙ ---
+
+        window.toggleVideoRecordingModal = async () => {
+            if (!activeChatUserId) return;
+            const modal = document.getElementById('video-record-modal');
+            modal.classList.remove('hidden');
+
+            try {
+                videoStreamRef = await navigator.mediaDevices.getUserMedia({ video: { width: 360, height: 360 }, audio: true });
+                const videoEl = document.getElementById('video-preview-el');
+                videoEl.srcObject = videoStreamRef;
+
+                videoChunks = [];
+                videoMediaRecorder = new MediaRecorder(videoStreamRef);
+
+                videoMediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) videoChunks.push(event.data);
+                };
+
+                videoMediaRecorder.start();
+                videoRecordSeconds = 0;
+                document.getElementById('video-record-timer').textContent = '0:00';
+
+                videoRecordTimerInterval = setInterval(() => {
+                    videoRecordSeconds++;
+                    const m = Math.floor(videoRecordSeconds / 60);
+                    const s = videoRecordSeconds % 60;
+                    document.getElementById('video-record-timer').textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
+                }, 1000);
+
+            } catch (err) {
+                console.error('Ошибка доступа к камере:', err);
+                showToast('Не удалось получить доступ к камере и микрофону', 'error');
+                modal.classList.add('hidden');
+            }
+        };
+
+        window.cancelVideoRecording = () => {
+            clearInterval(videoRecordTimerInterval);
+            if (videoMediaRecorder && videoMediaRecorder.state !== 'inactive') {
+                videoMediaRecorder.stop();
+            }
+            if (videoStreamRef) {
+                videoStreamRef.getTracks().forEach(track => track.stop());
+                videoStreamRef = null;
+            }
+            document.getElementById('video-record-modal').classList.add('hidden');
+        };
+
+        window.stopAndSendVideoRecording = () => {
+            clearInterval(videoRecordTimerInterval);
+            if (!videoMediaRecorder) return;
+
+            videoMediaRecorder.onstop = async () => {
+                if (videoStreamRef) {
+                    videoStreamRef.getTracks().forEach(track => track.stop());
+                    videoStreamRef = null;
+                }
+
+                const videoBlob = new Blob(videoChunks, { type: 'video/webm' });
+                const reader = new FileReader();
+                reader.readAsDataURL(videoBlob);
+                reader.onloadend = async () => {
+                    const base64Video = reader.result;
+                    const durationMinutes = Math.floor(videoRecordSeconds / 60);
+                    const durationSecondsRest = videoRecordSeconds % 60;
+                    const durationStr = `${durationMinutes}:${durationSecondsRest < 10 ? '0' : ''}${durationSecondsRest}`;
+
+                    await sendVideoMessagePayload(base64Video, durationStr);
+                };
+            };
+
+            videoMediaRecorder.stop();
+            document.getElementById('video-record-modal').classList.add('hidden');
+        };
+
+        async function sendVideoMessagePayload(base64Video, durationStr) {
+            if (!currentUser || !activeChatUserId) return;
+            const targetId = activeChatUserId;
+            const chatId = getDeterministicChatId(currentUser.uid, targetId);
+            const now = Date.now();
+
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'chats', chatId, 'messages'), {
+                    senderId: currentUser.uid,
+                    type: 'video',
+                    videoData: base64Video,
+                    duration: durationStr,
+                    createdAt: now
+                });
+
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chats', chatId), {
+                    participants: [currentUser.uid, targetId],
+                    lastMessage: '📹 Видеосообщение',
+                    updatedAt: now
+                }, { merge: true });
+
+            } catch (err) {
+                console.error('Ошибка отправки видеосообщения:', err);
+                showToast('Не удалось отправить видеосообщение', 'error');
+            }
+        }
+
+        // --- УПРАВЛЕНИЕ ЗАПИСЬЮ ГОЛОСОВЫХ СООБЩЕНИЙ ---
+
+        window.toggleVoiceRecording = async () => {
+            if (!activeChatUserId) return;
+            const micBtn = document.getElementById('voice-record-btn');
+            const inputEl = document.getElementById('dm-input');
+
+            if (!isRecordingVoice) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+
+                    mediaRecorder.ondataavailable = (event) => {
+                        if (event.data.size > 0) audioChunks.push(event.data);
+                    };
+
+                    mediaRecorder.onstop = async () => {
+                        // Останавливаем дорожки микрофона
+                        stream.getTracks().forEach(track => track.stop());
+
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                        const reader = new FileReader();
+                        reader.readAsDataURL(audioBlob);
+                        reader.onloadend = async () => {
+                            const base64Audio = reader.result;
+                            const durationMinutes = Math.floor(recordingSeconds / 60);
+                            const durationSecondsRest = recordingSeconds % 60;
+                            const durationStr = `${durationMinutes}:${durationSecondsRest < 10 ? '0' : ''}${durationSecondsRest}`;
+
+                            await sendVoiceMessagePayload(base64Audio, durationStr);
+                        };
+                    };
+
+                    mediaRecorder.start();
+                    isRecordingVoice = true;
+                    recordingSeconds = 0;
+
+                    micBtn.classList.add('bg-rose-600', 'text-white', 'animate-pulse');
+                    micBtn.classList.remove('bg-slate-100', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-300');
+                    inputEl.value = '🎙️ Идёт запись голосового... (нажми микрофон для отправки)';
+                    inputEl.disabled = true;
+
+                    recordingTimerInterval = setInterval(() => {
+                        recordingSeconds++;
+                        const m = Math.floor(recordingSeconds / 60);
+                        const s = recordingSeconds % 60;
+                        inputEl.value = `🎙️ Запись: ${m}:${s < 10 ? '0' : ''}${s} (нажми повторно для отправки)`;
+                    }, 1000);
+
+                } catch (err) {
+                    console.error('Ошибка доступа к микрофону:', err);
+                    showToast('Не удалось получить доступ к микрофону', 'error');
+                }
+            } else {
+                // Останавливаем запись и отправляем
+                clearInterval(recordingTimerInterval);
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    mediaRecorder.stop();
+                }
+                isRecordingVoice = false;
+                micBtn.classList.remove('bg-rose-600', 'text-white', 'animate-pulse');
+                micBtn.classList.add('bg-slate-100', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-300');
+                inputEl.value = '';
+                inputEl.disabled = false;
+            }
+        };
+
+        async function sendVoiceMessagePayload(base64Audio, durationStr) {
+            if (!currentUser || !activeChatUserId) return;
+            const targetId = activeChatUserId;
+            const chatId = getDeterministicChatId(currentUser.uid, targetId);
+            const now = Date.now();
+
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'chats', chatId, 'messages'), {
+                    senderId: currentUser.uid,
+                    type: 'voice',
+                    audioData: base64Audio,
+                    duration: durationStr,
+                    createdAt: now
+                });
+
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chats', chatId), {
+                    participants: [currentUser.uid, targetId],
+                    lastMessage: '🎙️ Голосовое сообщение',
+                    updatedAt: now
+                }, { merge: true });
+
+            } catch (err) {
+                console.error('Ошибка отправки голосового сообщения:', err);
+                showToast('Не удалось отправить голосовое', 'error');
+            }
+        }
+
+        window.playVoiceMessage = (btnEl, base64Audio) => {
+            const audio = new Audio(base64Audio);
+            const icon = btnEl.querySelector('i');
+            
+            btnEl.disabled = true;
+            if (icon) icon.setAttribute('data-lucide', 'square');
+            lucide.createIcons();
+
+            audio.play().catch(e => {
+                console.error(e);
+                showToast('Ошибка воспроизведения аудио', 'error');
+            });
+
+            audio.onended = () => {
+                btnEl.disabled = false;
+                if (icon) icon.setAttribute('data-lucide', 'play');
+                lucide.createIcons();
+            };
+        };
+
+        window.sendDirectMessage = async (e) => {
+            e.preventDefault();
+            if (!currentUser || !activeChatUserId) return;
+
+            const input = document.getElementById('dm-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            input.value = '';
+            const targetId = activeChatUserId;
+            const chatId = getDeterministicChatId(currentUser.uid, targetId);
+            const now = Date.now();
+
+            try {
+                // Добавляем сообщение в подколлекцию
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'chats', chatId, 'messages'), {
+                    senderId: currentUser.uid,
+                    text,
+                    createdAt: now
+                });
+
+                // Обновляем метаданные диалога для списка чатов
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chats', chatId), {
+                    participants: [currentUser.uid, targetId],
+                    lastMessage: text,
+                    updatedAt: now
+                }, { merge: true });
+
+                // Если пользователь написал гиду Алисе — отправляем дружелюбный автоответ
+                if (targetId === 'pulse-bot-welcome') {
+                    setTimeout(async () => {
+                        const replies = [
+                            'Отличное сообщение! Рада видеть тебя в «Пульсе» 😊',
+                            'Всё работает супер! Можешь также пригласить сюда друзей или опубликовать пост в общей ленте.',
+                            'Я всегда на связи! Если захочешь поменять имя или статус — загляни во вкладку «Профиль».'
+                        ];
+                        const replyText = replies[Math.floor(Math.random() * replies.length)];
+                        const replyTime = Date.now();
+                        await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'chats', chatId, 'messages'), {
+                            senderId: 'pulse-bot-welcome',
+                            text: replyText,
+                            createdAt: replyTime
+                        });
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chats', chatId), {
+                            lastMessage: replyText,
+                            updatedAt: replyTime
+                        }, { merge: true });
+                    }, 900);
+                }
+            } catch (err) {
+                console.error('Ошибка отправки сообщения:', err);
+                showToast('Не удалось отправить сообщение', 'error');
+            }
+        };
+
+        // --- КАТАЛОГ ПОЛЬЗОВАТЕЛЕЙ ---
+
+        window.renderUsersDirectory = () => {
+            if (!currentUser) return;
+            const queryText = (document.getElementById('users-search')?.value || '').trim().toLowerCase();
+            const cleanQuery = queryText.replace(/^@/, '');
+            const grid = document.getElementById('users-grid');
+            const friendIds = new Set(Array.isArray(currentProfile?.friends) ? currentProfile.friends : []);
+
+            const filtered = allUsers.filter(u =>
+                u.name.toLowerCase().includes(queryText) ||
+                (u.username && u.username.toLowerCase().includes(cleanQuery)) ||
+                (u.bio && u.bio.toLowerCase().includes(queryText))
+            );
+
+            grid.innerHTML = filtered.map(u => {
+                const isMe = u.uid === currentUser.uid;
+                const isFriend = friendIds.has(u.uid);
+                return `
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-12 h-12 rounded-2xl ${u.color || COLORS[0]} text-white flex items-center justify-center overflow-hidden shrink-0">
+                                ${getAvatarInnerHTML(u)}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <h3 class="font-bold text-sm sm:text-base truncate">${escapeHtml(u.name)}</h3>
+                                    ${isMe ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300 font-semibold">Это вы</span>` : ''}
+                                </div>
+                                ${u.username ? `<p class="text-xs font-medium text-brand-600 dark:text-brand-400 truncate">@${escapeHtml(u.username)}</p>` : ''}
+                                <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(u.bio || 'Участник сети')}</p>
+                            </div>
+                        </div>
+
+                        ${!isMe ? `
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button onclick="toggleFriend('${u.uid}')" title="${isFriend ? 'Убрать из друзей' : 'Добавить в друзья'}"
+                                    class="px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
+                                        isFriend
+                                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15 dark:hover:text-rose-400'
+                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-slate-700'
+                                    }">
+                                    <i data-lucide="${isFriend ? 'user-check' : 'user-plus'}" class="w-3.5 h-3.5"></i>
+                                    <span class="hidden sm:inline">${isFriend ? 'В друзьях' : 'Добавить'}</span>
+                                </button>
+                                <button onclick="startChatWithUser('${u.uid}')" title="Написать сообщение"
+                                    class="p-2 rounded-xl bg-brand-50 dark:bg-brand-500/15 hover:bg-brand-600 text-brand-600 dark:text-brand-400 hover:text-white transition">
+                                    <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        };
+
+        // --- РЕДАКТИРОВАНИЕ ПРОФИЛЯ И ТЕМА ---
+
+        window.openEditProfileModal = () => {
+            if (!currentProfile) return;
+            editSelectedAvatarId = currentProfile.avatarId || AVATARS[0].id;
+            editSelectedColor = currentProfile.color || COLORS[0];
+            initEditPickers();
+            document.getElementById('edit-avatar-url').value = currentProfile.avatarUrl || '';
+            document.getElementById('edit-name').value = currentProfile.name;
+            document.getElementById('edit-username').value = currentProfile.username || '';
+            document.getElementById('edit-bio').value = currentProfile.bio;
+            document.getElementById('edit-profile-modal').classList.remove('hidden');
+        };
+
+        window.closeEditProfileModal = () => {
+            document.getElementById('edit-profile-modal').classList.add('hidden');
+        };
+
+        window.saveProfileChanges = async () => {
+            if (!currentUser || !currentProfile) return;
+            const newName = document.getElementById('edit-name').value.trim();
+            const newUsername = document.getElementById('edit-username').value.trim().toLowerCase();
+            const newBio = document.getElementById('edit-bio').value.trim();
+            const newAvatarUrl = document.getElementById('edit-avatar-url').value.trim();
+
+            if (!newName) return;
+            if (!/^[a-z0-9_]{3,20}$/.test(newUsername)) {
+                showToast('Юзернейм должен содержать от 3 до 20 символов (a-z, 0-9, _)', 'error');
+                return;
+            }
+
+            const saveBtn = document.getElementById('save-profile-btn');
+            saveBtn.disabled = true;
+
+            try {
+                if (newUsername !== currentProfile.username) {
+                    const taken = await isUsernameTaken(newUsername, currentUser.uid);
+                    if (taken) {
+                        showToast('Этот юзернейм уже занят, выбери другой', 'error');
+                        saveBtn.disabled = false;
+                        return;
+                    }
+                }
+
+                currentProfile.name = newName;
+                currentProfile.username = newUsername;
+                currentProfile.bio = newBio || 'В сети';
+                currentProfile.avatarId = editSelectedAvatarId;
+                currentProfile.avatarUrl = newAvatarUrl;
+                currentProfile.color = editSelectedColor;
+
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid), {
+                    name: currentProfile.name,
+                    username: currentProfile.username,
+                    bio: currentProfile.bio,
+                    avatarId: currentProfile.avatarId,
+                    avatarUrl: currentProfile.avatarUrl,
+                    color: currentProfile.color
+                });
+                updateProfileUI();
+                renderFeed();
+                renderMyPosts();
+                closeEditProfileModal();
+                showToast('Профиль обновлён');
+            } catch (err) {
+                console.error(err);
+                showToast('Ошибка обновления профиля', 'error');
+            } finally {
+                saveBtn.disabled = false;
+            }
+        };
+
+        window.toggleTheme = () => {
+            const html = document.documentElement;
+            const isDark = html.classList.toggle('dark');
+            try {
+                localStorage.setItem('pulse-theme', isDark ? 'dark' : 'light');
+            } catch (e) {}
+            showToast(isDark ? 'Включена тёмная тема 🌙' : 'Включена светлая тема ☀️');
+        };
+
+        // По умолчанию включаем тёмную тему (или восстанавливаем выбор пользователя)
+        (function initTheme() {
+            let savedTheme = null;
+            try {
+                savedTheme = localStorage.getItem('pulse-theme');
+            } catch (e) {}
+
+            if (savedTheme === 'light') {
+                document.documentElement.classList.remove('dark');
+            } else {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+
+        // Запуск приложения
+        initAuth();
+    </script>
+</body>
+</html>
